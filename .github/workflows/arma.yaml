@@ -1,0 +1,47 @@
+name: arma
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows, the extension is a Windows DLL
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup HEMTT
+        uses: arma-actions/hemtt@v1
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build Extension
+        run: |
+          cargo build --release
+          cp target/release/screenshot.dll screenshot_x64.dll
+
+      - name: Build
+        run: hemtt build
+
+      - name: Rename build folder
+        run: mv .hemttout/build .hemttout/@scr
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: scr.zip
+          path: .hemttout/@*
+          include-hidden-files: true
